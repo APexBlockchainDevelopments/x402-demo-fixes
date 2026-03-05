@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>x402 Protocol Demo</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;800&display=swap');
+
+  :root {
+    --bg: #070a0f;
+    --surface: #0d1117;
+    --surface2: #161b22;
+    --border: #21262d;
+    --accent: #00ff88;
+    --accent2: #0ea5e9;
+    --warn: #f59e0b;
+    --error: #ef4444;
+    --text: #e6edf3;
+    --text-muted: #7d8590;
+    --server: #a78bfa;
+    --client: #34d399;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,136,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,136,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 40px 24px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+
+  .badge {
+    display: inline-block;
+    background: rgba(0,255,136,0.1);
+    border: 1px solid rgba(0,255,136,0.3);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 500;
+    padding: 4px 12px;
+    border-radius: 20px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(32px, 6vw, 64px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -2px;
+    background: linear-gradient(135deg, #fff 0%, var(--accent) 60%, var(--accent2) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 12px;
+  }
+
+  .subtitle {
+    color: var(--text-muted);
+    font-size: 13px;
+    line-height: 1.6;
+    max-width: 500px;
+    margin: 0 auto;
+  }
+
+  /* Protocol steps */
+  .protocol-steps {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    margin-bottom: 48px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .step-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 11px;
+    color: var(--text-muted);
+    transition: all 0.3s ease;
+    position: relative;
+  }
+
+  .step-pill.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,255,136,0.05);
+    box-shadow: 0 0 20px rgba(0,255,136,0.1);
+  }
+
+  .step-pill.done {
+    border-color: rgba(0,255,136,0.4);
+    color: rgba(0,255,136,0.6);
+  }
+
+  .step-num {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .step-pill.active .step-num {
+    background: var(--accent);
+    color: var(--bg);
+  }
+
+  .step-pill.done .step-num {
+    background: rgba(0,255,136,0.3);
+    color: var(--accent);
+  }
+
+  .step-arrow {
+    color: var(--border);
+    font-size: 16px;
+  }
+
+  /* Main layout */
+  .demo-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  @media (max-width: 768px) {
+    .demo-grid { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  .panel-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .dot-server { background: var(--server); box-shadow: 0 0 8px var(--server); }
+  .dot-client { background: var(--client); box-shadow: 0 0 8px var(--client); }
+
+  .status-badge {
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    letter-spacing: 1px;
+  }
+
+  .status-idle { background: rgba(125,133,144,0.15); color: var(--text-muted); }
+  .status-active { background: rgba(0,255,136,0.1); color: var(--accent); }
+  .status-waiting { background: rgba(245,158,11,0.1); color: var(--warn); }
+  .status-error { background: rgba(239,68,68,0.1); color: var(--error); }
+
+  .panel-body {
+    padding: 18px;
+  }
+
+  /* Code blocks */
+  .code-block {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    font-size: 11px;
+    line-height: 1.7;
+    overflow-x: auto;
+    margin-bottom: 14px;
+    position: relative;
+  }
+
+  .code-label {
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .k { color: #ff7b72; } /* keyword */
+  .s { color: #a5d6ff; } /* string */
+  .n { color: #ffa657; } /* number/var name */
+  .c { color: #8b949e; } /* comment */
+  .f { color: #d2a8ff; } /* function */
+  .v { color: var(--accent); } /* value/accent */
+
+  /* HTTP Message display */
+  .http-message {
+    background: var(--bg);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 14px;
+    border: 1px solid var(--border);
+    display: none;
+  }
+
+  .http-message.visible { display: block; }
+
+  .http-status-line {
+    padding: 10px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .http-200 { background: rgba(0,255,136,0.1); color: var(--accent); }
+  .http-402 { background: rgba(245,158,11,0.1); color: var(--warn); }
+  .http-sending { background: rgba(14,165,233,0.1); color: var(--accent2); }
+
+  .http-body {
+    padding: 10px 14px;
+    font-size: 11px;
+    line-height: 1.6;
+    border-top: 1px solid var(--border);
+  }
+
+  /* Wallet display */
+  .wallet-display {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+
+  .wallet-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    padding: 4px 0;
+  }
+
+  .wallet-label { color: var(--text-muted); }
+
+  .wallet-value {
+    font-weight: 600;
+    transition: color 0.3s;
+  }
+
+  .wallet-value.changing {
+    color: var(--warn);
+    animation: pulse 0.5s ease;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* Transaction log */
+  .tx-log {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    height: 160px;
+    overflow-y: auto;
+    padding: 10px;
+    font-size: 10px;
+    line-height: 1.8;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .log-entry {
+    display: flex;
+    gap: 8px;
+    opacity: 0;
+    transform: translateY(4px);
+    animation: logIn 0.3s forwards;
+  }
+
+  @keyframes logIn {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .log-time { color: var(--text-muted); flex-shrink: 0; }
+  .log-client { color: var(--client); }
+  .log-server { color: var(--server); }
+  .log-system { color: var(--accent2); }
+  .log-warn { color: var(--warn); }
+  .log-success { color: var(--accent); }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+
+  button {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 10px 20px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    transition: all 0.2s ease;
+    text-transform: uppercase;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: var(--bg);
+  }
+
+  .btn-primary:hover {
+    background: #00cc6e;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 20px rgba(0,255,136,0.3);
+  }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--text-muted);
+    color: var(--text);
+  }
+
+  button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Flow visualizer */
+  .flow-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+
+  .flow-title {
+    font-size: 11px;
+    color: var(--text-muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 18px;
+  }
+
+  .flow-diagram {
+    display: flex;
+    align-items: flex-start;
+    gap: 0;
+    overflow-x: auto;
+    padding-bottom: 8px;
+  }
+
+  .flow-actor {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 100px;
+  }
+
+  .flow-actor-label {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 6px;
+    margin-bottom: 8px;
+  }
+
+  .actor-client { background: rgba(52,211,153,0.1); color: var(--client); border: 1px solid rgba(52,211,153,0.3); }
+  .actor-facilitator { background: rgba(14,165,233,0.1); color: var(--accent2); border: 1px solid rgba(14,165,233,0.3); }
+  .actor-server { background: rgba(167,139,250,0.1); color: var(--server); border: 1px solid rgba(167,139,250,0.3); }
+
+  .flow-line {
+    width: 1px;
+    background: var(--border);
+    flex: 1;
+    min-height: 200px;
+    position: relative;
+    align-self: stretch;
+  }
+
+  .flow-arrows {
+    flex: 1;
+    min-width: 80px;
+    position: relative;
+    min-height: 200px;
+  }
+
+  .flow-msg {
+    position: absolute;
+    left: 0; right: 0;
+    font-size: 9px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    opacity: 0.3;
+    transition: opacity 0.3s, transform 0.3s;
+  }
+
+  .flow-msg.lit {
+    opacity: 1;
+  }
+
+  .flow-msg-label {
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .flow-arrow {
+    font-size: 14px;
+  }
+
+  .msg-request .flow-msg-label { background: rgba(52,211,153,0.15); color: var(--client); }
+  .msg-402 .flow-msg-label { background: rgba(245,158,11,0.15); color: var(--warn); }
+  .msg-payment .flow-msg-label { background: rgba(14,165,233,0.15); color: var(--accent2); }
+  .msg-verify .flow-msg-label { background: rgba(14,165,233,0.15); color: var(--accent2); }
+  .msg-retry .flow-msg-label { background: rgba(52,211,153,0.15); color: var(--client); }
+  .msg-200 .flow-msg-label { background: rgba(0,255,136,0.15); color: var(--accent); }
+
+  /* Response preview */
+  .response-preview {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    font-size: 11px;
+    line-height: 1.7;
+    min-height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    transition: all 0.3s;
+  }
+
+  .response-preview.has-data {
+    color: var(--accent);
+    justify-content: flex-start;
+    align-items: flex-start;
+  }
+
+  /* Settings */
+  .settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-size: 11px;
+  }
+
+  .settings-label { color: var(--text-muted); }
+
+  .settings-value {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  select, input[type="number"] {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 4px;
+  }
+
+  input[type="range"] {
+    accent-color: var(--accent);
+    width: 80px;
+  }
+
+  .scenario-banner {
+    background: rgba(14,165,233,0.08);
+    border: 1px solid rgba(14,165,233,0.2);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 11px;
+    color: var(--accent2);
+    margin-bottom: 14px;
+    display: none;
+  }
+
+  .scenario-banner.visible { display: block; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="badge">Protocol Demo</div>
+    <h1>x402</h1>
+    <p class="subtitle">HTTP-native payments. Watch a client automatically detect, pay, and retry a payment-gated API endpoint.</p>
+  </header>
+
+  <!-- Step pills -->
+  <div class="protocol-steps">
+    <div class="step-pill" id="pill-1">
+      <div class="step-num">1</div>
+      <span>Client Requests API</span>
+    </div>
+    <div class="step-arrow">→</div>
+    <div class="step-pill" id="pill-2">
+      <div class="step-num">2</div>
+      <span>Server Returns 402</span>
+    </div>
+    <div class="step-arrow">→</div>
+    <div class="step-pill" id="pill-3">
+      <div class="step-num">3</div>
+      <span>Client Pays</span>
+    </div>
+    <div class="step-arrow">→</div>
+    <div class="step-pill" id="pill-4">
+      <div class="step-num">4</div>
+      <span>Facilitator Verifies</span>
+    </div>
+    <div class="step-arrow">→</div>
+    <div class="step-pill" id="pill-5">
+      <div class="step-num">5</div>
+      <span>Server Returns 200</span>
+    </div>
+  </div>
+
+  <!-- Flow diagram -->
+  <div class="flow-panel">
+    <div class="flow-title">Message Flow</div>
+    <div class="flow-diagram">
+      <div class="flow-actor">
+        <div class="flow-actor-label actor-client">CLIENT</div>
+      </div>
+
+      <div class="flow-arrows" id="flow-1">
+        <div class="flow-msg msg-request" id="msg-req" style="top:20px">
+          <div class="flow-arrow">→</div>
+          <div class="flow-msg-label">GET /api/data</div>
+        </div>
+        <div class="flow-msg msg-402" id="msg-402" style="top:70px">
+          <div class="flow-arrow">←</div>
+          <div class="flow-msg-label">402 Payment Required</div>
+        </div>
+        <div class="flow-msg msg-retry" id="msg-retry" style="top:160px">
+          <div class="flow-arrow">→</div>
+          <div class="flow-msg-label">GET /api/data + X-PAYMENT</div>
+        </div>
+        <div class="flow-msg msg-200" id="msg-200" style="top:200px">
+          <div class="flow-arrow">←</div>
+          <div class="flow-msg-label">200 OK + Data</div>
+        </div>
+      </div>
+
+      <div class="flow-actor">
+        <div class="flow-actor-label actor-server">SERVER</div>
+      </div>
+
+      <div class="flow-arrows" id="flow-2">
+        <div class="flow-msg msg-payment" id="msg-pay" style="top:110px">
+          <div class="flow-arrow">→</div>
+          <div class="flow-msg-label">Sign Payment</div>
+        </div>
+        <div class="flow-msg msg-verify" id="msg-verify" style="top:130px">
+          <div class="flow-arrow">←</div>
+          <div class="flow-msg-label">✓ Verified</div>
+        </div>
+      </div>
+
+      <div class="flow-actor">
+        <div class="flow-actor-label actor-facilitator">FACILITATOR</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main panels -->
+  <div class="demo-grid">
+
+    <!-- CLIENT PANEL -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <div class="dot dot-client"></div>
+          <span>x402 Client</span>
+        </div>
+        <span class="status-badge status-idle" id="client-status">IDLE</span>
+      </div>
+      <div class="panel-body">
+
+        <div class="code-label">client.ts — auto-payment fetch</div>
+        <div class="code-block">
+<span class="k">import</span> { wrapFetchWithPayment } <span class="k">from</span> <span class="s">'@x402/fetch'</span>
+
+<span class="c">// Wrap fetch with x402 payment handling</span>
+<span class="k">const</span> <span class="n">fetch402</span> = <span class="f">wrapFetchWithPayment</span>(fetch, wallet)
+
+<span class="c">// Use it just like normal fetch!</span>
+<span class="k">const</span> <span class="n">res</span> = <span class="k">await</span> <span class="n">fetch402</span>(<span class="s">'https://api.example.com/weather'</span>)
+<span class="c">// ↑ Automatically handles 402 → pay → retry</span>
+
+<span class="k">const</span> <span class="n">data</span> = <span class="k">await</span> <span class="n">res</span>.<span class="f">json</span>()
+        </div>
+
+        <div class="wallet-display">
+          <div class="wallet-row">
+            <span class="wallet-label">Wallet address</span>
+            <span class="wallet-value" style="font-size:10px;color:var(--text-muted)">0x71C...9A3f</span>
+          </div>
+          <div class="wallet-row">
+            <span class="wallet-label">USDC balance</span>
+            <span class="wallet-value" id="wallet-balance">$10.000</span>
+          </div>
+          <div class="wallet-row">
+            <span class="wallet-label">Total spent</span>
+            <span class="wallet-value" id="wallet-spent" style="color:var(--warn)">$0.000</span>
+          </div>
+          <div class="wallet-row">
+            <span class="wallet-label">Requests made</span>
+            <span class="wallet-value" id="req-count">0</span>
+          </div>
+        </div>
+
+        <div class="code-label">API Response</div>
+        <div class="response-preview" id="response-preview">
+          No response yet — press Run to start
+        </div>
+
+        <div class="controls">
+          <button class="btn-primary" id="run-btn" onclick="runDemo()">▶ Run Request</button>
+          <button class="btn-secondary" onclick="runAutoLoop()" id="loop-btn">⟳ Auto Loop (5x)</button>
+          <button class="btn-secondary" onclick="resetDemo()">↺ Reset</button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- SERVER PANEL -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <div class="dot dot-server"></div>
+          <span>Resource Server</span>
+        </div>
+        <span class="status-badge status-idle" id="server-status">IDLE</span>
+      </div>
+      <div class="panel-body">
+
+        <div class="code-label">server.ts — payment middleware</div>
+        <div class="code-block">
+<span class="k">import</span> { paymentMiddleware } <span class="k">from</span> <span class="s">'@x402/express'</span>
+
+app.<span class="f">use</span>(<span class="f">paymentMiddleware</span>({
+  <span class="s">"GET /api/weather"</span>: {
+    <span class="n">price</span>: <span class="s">"$0.001"</span>,
+    <span class="n">network</span>: <span class="s">"base-mainnet"</span>,
+    <span class="n">description</span>: <span class="s">"Real-time weather data"</span>
+  }
+}))
+
+app.<span class="f">get</span>(<span class="s">'/api/weather'</span>, (req, res) <span class="k">=></span> {
+  res.<span class="f">json</span>({ temp: <span class="v">72</span>, city: <span class="s">"San Francisco"</span> })
+})
+        </div>
+
+        <div class="settings-row">
+          <span class="settings-label">Endpoint price</span>
+          <div class="settings-value">
+            <span id="price-display" style="color:var(--accent)">$0.001</span>
+            <input type="range" min="1" max="10" value="1" id="price-slider" oninput="updatePrice(this.value)">
+          </div>
+        </div>
+
+        <div class="settings-row">
+          <span class="settings-label">Payment network</span>
+          <div class="settings-value">
+            <select id="network-select">
+              <option value="base-mainnet">Base Mainnet</option>
+              <option value="base-sepolia">Base Sepolia</option>
+              <option value="solana">Solana</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="settings-row">
+          <span class="settings-label">Simulate failure</span>
+          <div class="settings-value">
+            <select id="failure-mode">
+              <option value="none">None</option>
+              <option value="insufficient">Insufficient funds</option>
+              <option value="invalid-sig">Invalid signature</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-top:14px">
+          <div class="code-label">Incoming request</div>
+          <div class="http-message" id="server-incoming">
+            <div class="http-status-line http-sending" id="server-req-line">→ GET /api/weather</div>
+            <div class="http-body" id="server-req-body"></div>
+          </div>
+          <div id="server-placeholder" style="color:var(--text-muted);font-size:11px;padding:10px 0">Waiting for incoming request...</div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Transaction log -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <div class="dot" style="background:var(--accent2);box-shadow:0 0 8px var(--accent2)"></div>
+        <span>Transaction Log</span>
+      </div>
+      <span id="tx-count" style="font-size:10px;color:var(--text-muted)">0 transactions</span>
+    </div>
+    <div class="panel-body" style="padding:12px">
+      <div class="tx-log" id="tx-log">
+        <div class="log-entry">
+          <span class="log-time">00:00</span>
+          <span class="log-system">x402 demo ready. Press "Run Request" to simulate a full payment flow.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let balance = 10.000;
+  let spent = 0.000;
+  let reqCount = 0;
+  let txCount = 0;
+  let running = false;
+  let startTime = Date.now();
+
+  function getTime() {
+    const s = Math.floor((Date.now() - startTime) / 1000);
+    return String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+  }
+
+  function log(msg, type='system') {
+    const log = document.getElementById('tx-log');
+    const entry = document.createElement('div');
+    entry.className = 'log-entry';
+    entry.innerHTML = `<span class="log-time">${getTime()}</span><span class="log-${type}">${msg}</span>`;
+    log.appendChild(entry);
+    log.scrollTop = log.scrollHeight;
+    txCount++;
+    document.getElementById('tx-count').textContent = txCount + ' transactions';
+  }
+
+  function setPill(n, state) {
+    const pill = document.getElementById('pill-'+n);
+    pill.className = 'step-pill ' + state;
+    if (state === 'done') pill.querySelector('.step-num').textContent = '✓';
+  }
+
+  function resetPills() {
+    for (let i = 1; i <= 5; i++) {
+      const pill = document.getElementById('pill-'+i);
+      pill.className = 'step-pill';
+      pill.querySelector('.step-num').textContent = i;
+    }
+  }
+
+  function lightMsg(id) {
+    document.querySelectorAll('.flow-msg').forEach(m => m.classList.remove('lit'));
+    document.getElementById(id).classList.add('lit');
+  }
+
+  function setStatus(el, type, text) {
+    el.className = 'status-badge status-' + type;
+    el.textContent = text;
+  }
+
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  function updatePrice(val) {
+    const price = (val * 0.001).toFixed(3);
+    document.getElementById('price-display').textContent = '$' + price;
+  }
+
+  function getPrice() {
+    const val = document.getElementById('price-slider').value;
+    return parseFloat((val * 0.001).toFixed(3));
+  }
+
+  async function runDemo() {
+    if (running) return;
+    running = true;
+
+    const runBtn = document.getElementById('run-btn');
+    const loopBtn = document.getElementById('loop-btn');
+    runBtn.disabled = true;
+    loopBtn.disabled = true;
+
+    const failureMode = document.getElementById('failure-mode').value;
+    const network = document.getElementById('network-select').value;
+    const price = getPrice();
+    const serverStatus = document.getElementById('server-status');
+    const clientStatus = document.getElementById('client-status');
+    const serverIncoming = document.getElementById('server-incoming');
+    const serverPlaceholder = document.getElementById('server-placeholder');
+    const serverReqLine = document.getElementById('server-req-line');
+    const serverReqBody = document.getElementById('server-req-body');
+    const responsePreview = document.getElementById('response-preview');
+
+    resetPills();
+
+    // --- STEP 1: Client sends request ---
+    setPill(1, 'active');
+    lightMsg('msg-req');
+    setStatus(clientStatus, 'active', 'REQUESTING');
+    setStatus(serverStatus, 'idle', 'IDLE');
+    log('[CLIENT] Sending GET /api/weather (no payment header)', 'client');
+
+    responsePreview.className = 'response-preview';
+    responsePreview.textContent = 'Sending request...';
+
+    await sleep(700);
+
+    // --- STEP 2: Server returns 402 ---
+    setPill(1, 'done');
+    setPill(2, 'active');
+    lightMsg('msg-402');
+    setStatus(serverStatus, 'waiting', '402 RETURNED');
+    setStatus(clientStatus, 'waiting', 'WAITING');
+
+    serverPlaceholder.style.display = 'none';
+    serverIncoming.className = 'http-message visible';
+    serverReqLine.className = 'http-status-line http-402';
+    serverReqLine.textContent = '← 402 Payment Required';
+    serverReqBody.innerHTML = `<span style="color:var(--text-muted)">X-Payment-Required:</span> <span style="color:var(--warn)">{
+  "scheme": "exact",
+  "network": "${network}",
+  "maxAmountRequired": "${price}",
+  "asset": "USDC",
+  "payTo": "0xMerchant...abc"
+}</span>`;
+
+    log('[SERVER] No payment header found → returning 402', 'server');
+    log('[SERVER] Attached payment requirements in response headers', 'server');
+
+    responsePreview.textContent = '⚠ 402 Payment Required — client reading payment terms...';
+    await sleep(800);
+
+    if (failureMode === 'insufficient') {
+      // Simulate failure
+      setPill(2, 'done');
+      setPill(3, 'active');
+      log('[CLIENT] Attempting payment... insufficient USDC balance!', 'warn');
+      setStatus(clientStatus, 'error', 'FAILED');
+      responsePreview.className = 'response-preview has-data';
+      responsePreview.style.color = 'var(--error)';
+      responsePreview.textContent = '✗ Error: Insufficient USDC balance to complete payment.';
+      log('[CLIENT] Request aborted — wallet balance too low', 'warn');
+      running = false;
+      runBtn.disabled = false;
+      loopBtn.disabled = false;
+      return;
+    }
+
+    // --- STEP 3: Client signs & sends payment ---
+    setPill(2, 'done');
+    setPill(3, 'active');
+    lightMsg('msg-pay');
+    setStatus(clientStatus, 'active', 'SIGNING');
+    log('[CLIENT] Parsed payment requirements: $' + price + ' USDC on ' + network, 'client');
+    log('[CLIENT] Signing EIP-3009 transferWithAuthorization...', 'client');
+
+    await sleep(600);
+
+    const fakeSig = '0x' + Array.from({length: 40}, () => Math.floor(Math.random()*16).toString(16)).join('');
+    log('[CLIENT] Payment signed: ' + fakeSig.slice(0,18) + '...', 'client');
+
+    // --- STEP 4: Facilitator verifies ---
+    setPill(3, 'done');
+    setPill(4, 'active');
+    lightMsg('msg-verify');
+    setStatus(clientStatus, 'active', 'VERIFYING');
+    log('[FACILITATOR] Verifying payment signature...', 'system');
+
+    await sleep(500);
+
+    if (failureMode === 'invalid-sig') {
+      log('[FACILITATOR] ✗ Invalid signature — payment rejected', 'warn');
+      setStatus(clientStatus, 'error', 'SIG INVALID');
+      responsePreview.className = 'response-preview has-data';
+      responsePreview.style.color = 'var(--error)';
+      responsePreview.textContent = '✗ Error: Facilitator rejected payment — invalid signature.';
+      running = false;
+      runBtn.disabled = false;
+      loopBtn.disabled = false;
+      return;
+    }
+
+    log('[FACILITATOR] ✓ Signature valid — payment authorized', 'success');
+
+    // --- STEP 5: Client retries with payment header, server returns 200 ---
+    setPill(4, 'done');
+    setPill(5, 'active');
+    lightMsg('msg-retry');
+    setStatus(serverStatus, 'active', 'PROCESSING');
+    setStatus(clientStatus, 'active', 'RETRYING');
+    log('[CLIENT] Retrying request with X-PAYMENT header attached', 'client');
+
+    serverReqLine.className = 'http-status-line http-sending';
+    serverReqLine.textContent = '→ GET /api/weather + X-PAYMENT: ' + fakeSig.slice(0,12) + '...';
+    serverReqBody.innerHTML = '';
+
+    await sleep(500);
+
+    lightMsg('msg-200');
+    setPill(5, 'done');
+    setStatus(serverStatus, 'active', '200 OK');
+    setStatus(clientStatus, 'active', 'RECEIVED');
+
+    serverReqLine.className = 'http-status-line http-200';
+    serverReqLine.textContent = '✓ 200 OK — Payment verified, serving data';
+
+    // Update wallet
+    reqCount++;
+    spent = parseFloat((spent + price).toFixed(4));
+    balance = parseFloat((balance - price).toFixed(4));
+
+    const balEl = document.getElementById('wallet-balance');
+    const spentEl = document.getElementById('wallet-spent');
+    balEl.textContent = '$' + balance.toFixed(3);
+    spentEl.textContent = '$' + spent.toFixed(3);
+    balEl.className = 'wallet-value changing';
+    setTimeout(() => { balEl.className = 'wallet-value'; }, 600);
+
+    document.getElementById('req-count').textContent = reqCount;
+
+    const weatherData = {
+      city: "San Francisco",
+      temp: Math.floor(68 + Math.random() * 10),
+      humidity: Math.floor(55 + Math.random() * 20) + '%',
+      condition: ["Sunny", "Partly Cloudy", "Foggy"][Math.floor(Math.random()*3)],
+      paid: '$' + price + ' USDC',
+      tx: fakeSig.slice(0, 20) + '...'
+    };
+
+    responsePreview.className = 'response-preview has-data';
+    responsePreview.style.color = 'var(--accent)';
+    responsePreview.textContent = JSON.stringify(weatherData, null, 2);
+
+    log('[SERVER] Payment verified on-chain — responding with data', 'server');
+    log('[CLIENT] ✓ Got data: ' + weatherData.temp + '°F in ' + weatherData.city + ' — cost $' + price, 'success');
+
+    setStatus(clientStatus, 'active', 'DONE');
+
+    await sleep(400);
+    running = false;
+    runBtn.disabled = false;
+    loopBtn.disabled = false;
+  }
+
+  async function runAutoLoop() {
+    if (running) return;
+    document.getElementById('failure-mode').value = 'none';
+    for (let i = 0; i < 5; i++) {
+      log(`--- Auto request ${i+1}/5 ---`, 'system');
+      await runDemo();
+      await sleep(300);
+    }
+    log('✓ Loop complete — made 5 paid API calls automatically', 'success');
+  }
+
+  function resetDemo() {
+    balance = 10.000;
+    spent = 0.000;
+    reqCount = 0;
+    txCount = 0;
+    startTime = Date.now();
+    running = false;
+
+    document.getElementById('wallet-balance').textContent = '$10.000';
+    document.getElementById('wallet-spent').textContent = '$0.000';
+    document.getElementById('req-count').textContent = '0';
+    document.getElementById('tx-count').textContent = '0 transactions';
+    document.getElementById('run-btn').disabled = false;
+    document.getElementById('loop-btn').disabled = false;
+
+    const log = document.getElementById('tx-log');
+    log.innerHTML = '<div class="log-entry"><span class="log-time">00:00</span><span class="log-system">Demo reset. Ready.</span></div>';
+
+    document.getElementById('server-incoming').className = 'http-message';
+    document.getElementById('server-placeholder').style.display = 'block';
+    document.getElementById('response-preview').className = 'response-preview';
+    document.getElementById('response-preview').style.color = '';
+    document.getElementById('response-preview').textContent = 'No response yet — press Run to start';
+
+    document.getElementById('server-status').className = 'status-badge status-idle';
+    document.getElementById('server-status').textContent = 'IDLE';
+    document.getElementById('client-status').className = 'status-badge status-idle';
+    document.getElementById('client-status').textContent = 'IDLE';
+
+    document.querySelectorAll('.flow-msg').forEach(m => m.classList.remove('lit'));
+    resetPills();
+  }
+</script>
+</body>
+</html>
